@@ -32,8 +32,7 @@
     "eslint": "10.16.0",
     "ospec": "4.2.1",
     "prettier": "3.10.2",
-    "rollup": "4.70.0",
-    "rollup-plugin-filesize": "10.0.0"
+    "rollup": "4.70.0"
   },
   "gitHead": "693cb9317093994ba515f34e13acc277735fb820",
   "_shasum": "608f5151b2ac6bd72e1d28696746ad46b94bb17d",
@@ -54,5 +53,8 @@
     "tarball": "http://registry.npmjs.org/modelz/-/modelz-0.2.2.tgz"
   },
   "directories": {},
-  "_resolved": "https://registry.npmjs.org/modelz/-/modelz-0.2.2.tgz"
+  "_resolved": "https://registry.npmjs.org/modelz/-/modelz-0.2.2.tgz",
+  "overrides": {
+    "glob": "14.0.8"
+  }
 }
