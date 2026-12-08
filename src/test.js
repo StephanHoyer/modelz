@@ -249,30 +249,36 @@ o.spec('Schema', function () {
       )
     })
 
-    o('it should ignore set (and therefore get() to fetch the old value)for computed property without set()', function () {
-      const schema = Schema({
-        ab: {
-          get: () => {
-            throw new Error('Should not call get during set if not defined')
+    o(
+      'it should ignore set (and therefore get() to fetch the old value)for computed property without set()',
+      function () {
+        const schema = Schema({
+          ab: {
+            get: () => {
+              throw new Error('Should not call get during set if not defined')
+            },
           },
-        },
-      })
-      schema({ ab: 'XX|YY' })
-    })
+        })
+        schema({ ab: 'XX|YY' })
+      }
+    )
 
-    o('it should not trigger set (and therefore get() to fetch the old value) on init', function () {
-      const schema = Schema({
-        ab: {
-          get: () => {
-            throw new Error('Should not call get on init')
+    o(
+      'it should not trigger set (and therefore get() to fetch the old value) on init',
+      function () {
+        const schema = Schema({
+          ab: {
+            get: () => {
+              throw new Error('Should not call get on init')
+            },
+            set: () => {
+              throw new Error('Should not call set on init')
+            },
           },
-          set: () => {
-            throw new Error('Should not call set on init')
-          },
-        },
-      })
-      schema({ ab: 'XX|YY' })
-    })
+        })
+        schema({ ab: 'XX|YY' })
+      }
+    )
   })
 
   o('cache property', function () {
@@ -327,6 +333,52 @@ o.spec('Schema', function () {
     aObj.aDateDep = new Date(someDate.getTime() + 1)
     aObj.a
     o(getASpy.callCount).equals(4)
+  })
+
+  o('computed property without cache key', function () {
+    const getSpy = o.spy((obj) => obj.a * 2)
+    const model = Schema({ a: 'number', double: { get: getSpy } })({ a: 1 })
+
+    o(model.double).equals(2)
+    o(model.double).equals(2)
+
+    o(getSpy.callCount).equals(2)
+    o(Object.keys(model._data)).deepEquals(['a'])
+  })
+
+  o('cache property by one field', function () {
+    const getSpy = o.spy((obj) => obj.a * 2)
+    const model = Schema({
+      a: 'number',
+      double: { get: getSpy, cacheKey: ['a'] },
+    })({ a: 1 })
+
+    o(model.double).equals(2)
+    o(model.double).equals(2)
+    o(getSpy.callCount).equals(1)
+
+    model.a = 2
+
+    o(model.double).equals(4)
+    o(getSpy.callCount).equals(2)
+  })
+
+  o('cache property by one date field', function () {
+    const getSpy = o.spy((obj) => obj.changedAt.getFullYear())
+    const model = Schema({
+      changedAt: 'date',
+      year: { get: getSpy, cacheKey: ['changedAt'] },
+    })({ changedAt: '2020-06-01' })
+
+    o(model.year).equals(2020)
+    model.changedAt = '2020-06-01'
+    o(model.year).equals(2020)
+    o(getSpy.callCount).equals(1)
+
+    model.changedAt = '2021-06-01'
+
+    o(model.year).equals(2021)
+    o(getSpy.callCount).equals(2)
   })
 
   o('double init', function () {
