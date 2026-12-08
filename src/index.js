@@ -58,9 +58,9 @@ function createPlainGetter(fieldConfig, fieldName, instance, _data) {
   return () => format(_data[fieldName], instance, fieldConfig)
 }
 
-function createComputedGetter({ format, get, readKey }, instance) {
+function createComputedGetter({ get, readKey }, instance) {
   if (!readKey) {
-    return () => format(get(instance))
+    return () => get(instance)
   }
   let cachedKey = unset
   let cachedValue
@@ -70,8 +70,12 @@ function createComputedGetter({ format, get, readKey }, instance) {
       cachedValue = get(instance)
       cachedKey = key == null ? unset : key
     }
-    return format(cachedValue)
+    return cachedValue
   }
+}
+
+function isEnabled(logger) {
+  return logger.enabled !== false
 }
 
 function modelz(globalConfig) {
@@ -89,13 +93,15 @@ function modelz(globalConfig) {
     ...defaultGlobalConfig,
     ...globalConfig,
   }
+  const debugCreate = debug && debug.extend('create')
+  const debugWarn = debug && debug.extend('warn')
   function getConstructor(item, fieldName) {
     const constructors = {
       string(value) {
         if (isString(value)) {
           return value
         }
-        if (castString) {
+        if (castString && value != null) {
           return '' + value
         }
         throw Error(`Expect a string for "${fieldName}", got "${value}"`)
@@ -224,31 +230,53 @@ function modelz(globalConfig) {
     }
     const modelName = config.name ? config.name : 'instance'
     const thisSchema = { modelName }
-    return function construct(sourceData = {}) {
-      debug &&
-        debug.extend('create')(
-          `constructing ${modelName} with data %O`,
-          sourceData
+    let fieldConfigs
+
+    function getFieldConfigs() {
+      if (fieldConfigs) {
+        return fieldConfigs
+      }
+      const parsedConfigs = {}
+      for (const fieldName in fields) {
+        parsedConfigs[fieldName] = {
+          ...defaultFieldConfig,
+          ...parseConfig(fields[fieldName], fieldName),
+        }
+      }
+      fieldConfigs = parsedConfigs
+      return fieldConfigs
+    }
+
+    function warnAboutIgnoredProperties(sourceData) {
+      const ignoredProperties = Object.keys(sourceData).filter(
+        (key) => !(key in fields)
+      )
+      if (ignoredProperties.length) {
+        debugWarn(
+          `The properties %o are not defined on target ${modelName} and will therefore be dropped.`,
+          ignoredProperties
         )
+      }
+    }
+
+    return function construct(sourceData) {
+      if (sourceData == null) {
+        sourceData = {}
+      }
+      if (debugCreate && isEnabled(debugCreate)) {
+        debugCreate(`constructing ${modelName} with data %O`, sourceData)
+      }
       if (sourceData._schema === thisSchema) {
         return sourceData
       }
       const _data = {}
+      let isConstructed = false
 
       let instance = {}
       if (config.extraProperties) {
         instance = { ...sourceData }
-      } else if (debug) {
-        const fieldKeys = Object.keys(fields)
-        const ignoredProperties = Object.keys(sourceData).filter(
-          (key) => !fieldKeys.includes(key)
-        )
-        if (ignoredProperties.length) {
-          debug.extend('warn')(
-            `The properties %o are not defined on target ${modelName} and will therefore be dropped.`,
-            ignoredProperties
-          )
-        }
+      } else if (debugWarn && isEnabled(debugWarn)) {
+        warnAboutIgnoredProperties(sourceData)
       }
 
       if (config.embedPlainData) {
@@ -267,11 +295,9 @@ function modelz(globalConfig) {
       })
       instance = config.preInit(instance)
       const onChange = config.onChangeListener(instance)
-      for (const fieldName in fields) {
-        const fieldConfig = {
-          ...defaultFieldConfig,
-          ...parseConfig(fields[fieldName], fieldName),
-        }
+      const parsedFieldConfigs = getFieldConfigs()
+      for (const fieldName in parsedFieldConfigs) {
+        const fieldConfig = parsedFieldConfigs[fieldName]
         const isComputedProp = !!fieldConfig.get
         const { format, parse } = fieldConfig
         Object.defineProperty(instance, fieldName, {
@@ -285,7 +311,9 @@ function modelz(globalConfig) {
             const oldValue = instance[fieldName]
             if (fieldConfig.set) {
               fieldConfig.set(instance, value)
-            } else if (!fieldConfig.required && value == null) {
+            } else if (value == null && fieldConfig.required && isConstructed) {
+              throw Error('No value set for ' + fieldName)
+            } else if (value == null && !fieldConfig.required) {
               _data[fieldName] = value = null
             } else {
               _data[fieldName] = fieldConfig.construct(
@@ -309,8 +337,9 @@ function modelz(globalConfig) {
           instance[fieldName] = null
         }
       }
+      isConstructed = true
       instance = config.postInit(instance)
-      if (!extraProperties) {
+      if (!config.extraProperties) {
         Object.seal(instance)
       }
       return instance
