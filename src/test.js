@@ -233,6 +233,25 @@ o.spec('Schema', function () {
     o(message).equals('Expect a string for "name", got "undefined"')
   })
 
+  o('# null/undefined on required fields with a custom type', function () {
+    let count = 0
+    const createId = (value) => value || `generated${++count}`
+    const typedModel = models({ types: { id: createId } })({
+      id: ['id', true, undefined],
+    })
+    const typedObj = typedModel()
+    o(typedObj.id).equals('generated1')
+    typedObj.id = null
+    o(typedObj.id).equals('generated2')
+    typedObj.id = undefined
+    o(typedObj.id).equals('generated3')
+
+    const constructObj = Schema({ id: [createId, true, undefined] })()
+    o(constructObj.id).equals('generated4')
+    constructObj.id = null
+    o(constructObj.id).equals('generated5')
+  })
+
   o('# Construction without data', function () {
     const model = Schema({ a: ['string', true, 'A'], b: 'number' })
 

@@ -95,8 +95,10 @@ function modelz(globalConfig) {
   }
   const debugCreate = debug && debug.extend('create')
   const debugWarn = debug && debug.extend('warn')
+  const builtInConstructors = new WeakSet()
+
   function getConstructor(item, fieldName) {
-    const constructors = {
+    const builtIns = {
       string(value) {
         if (isString(value)) {
           return value
@@ -128,8 +130,8 @@ function modelz(globalConfig) {
         return new Date(value)
       },
       identity,
-      ...types,
     }
+    const constructors = { ...builtIns, ...types }
 
     if (isFunction(item)) {
       return item
@@ -138,6 +140,9 @@ function modelz(globalConfig) {
       throw Error(
         `Try to use unknown type "${item}" as type for "${fieldName}"`
       )
+    }
+    if (constructors[item] === builtIns[item]) {
+      builtInConstructors.add(constructors[item])
     }
     return constructors[item]
   }
@@ -300,6 +305,8 @@ function modelz(globalConfig) {
         const fieldConfig = parsedFieldConfigs[fieldName]
         const isComputedProp = !!fieldConfig.get
         const { format, parse } = fieldConfig
+        const rejectsEmptyValues =
+          fieldConfig.required && builtInConstructors.has(fieldConfig.construct)
         Object.defineProperty(instance, fieldName, {
           enumerable: fieldConfig.enumerable,
           get: isComputedProp
@@ -311,7 +318,7 @@ function modelz(globalConfig) {
             const oldValue = instance[fieldName]
             if (fieldConfig.set) {
               fieldConfig.set(instance, value)
-            } else if (value == null && fieldConfig.required && isConstructed) {
+            } else if (value == null && rejectsEmptyValues && isConstructed) {
               throw Error('No value set for ' + fieldName)
             } else if (value == null && !fieldConfig.required) {
               _data[fieldName] = value = null
