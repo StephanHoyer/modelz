@@ -182,15 +182,15 @@ o.spec('Schema', function () {
     o(d.mandatoryStringWithEmptyDefault).equals('')
   })
 
-  o('# null/undefined on required fields', function () {
-    const model = Schema({
+  o('# strictRequired', function () {
+    const fields = {
       optionalString: 'string',
       requiredString: ['string', true, 'DEFAULT'],
       requiredNumber: ['number', true, 1],
       requiredBoolean: ['boolean', true, true],
       requiredObject: ['object', true, {}],
-    })
-    const testObj = model()
+    }
+    const testObj = Schema(fields, { strictRequired: true })()
 
     for (const fieldName of [
       'requiredString',
@@ -215,28 +215,47 @@ o.spec('Schema', function () {
     testObj.optionalString = 'set'
     testObj.optionalString = undefined
     o(testObj.optionalString).equals(null)
-  })
-
-  o('# Required fields with an empty default', function () {
-    const createId = o.spy((value) => value || 'generated')
-    const model = Schema({ id: [createId, true, undefined] })
-
-    o(model().id).equals('generated')
-    o(model({ id: 'given' }).id).equals('given')
 
     let message
     try {
-      Schema({ name: ['string', true, undefined] })()
+      models({ strictRequired: true })({ name: ['string', true, undefined] })()
     } catch (error) {
       message = error.message
     }
-    o(message).equals('Expect a string for "name", got "undefined"')
+    o(message).equals('No value set for name')
+
+    const lenientSchema = models({ strictRequired: true })(fields, {
+      strictRequired: false,
+    })
+    const lenientObj = lenientSchema()
+    lenientObj.requiredObject = null
+    o(lenientObj.requiredObject).deepEquals({})
+  })
+
+  o('# Required fields without strictRequired', function () {
+    const testObj = Schema({
+      requiredString: ['string', true, 'DEFAULT'],
+      requiredBoolean: ['boolean', true, true],
+      requiredObject: ['object', true, () => undefined],
+    })()
+
+    o(testObj.requiredObject).deepEquals({})
+    testObj.requiredObject = { a: 1 }
+    testObj.requiredObject = undefined
+    o(testObj.requiredObject).deepEquals({})
+    testObj.requiredBoolean = null
+    o(testObj.requiredBoolean).equals(false)
+    testObj.requiredString = null
+    o(testObj.requiredString).equals('null')
   })
 
   o('# null/undefined on required fields with a custom type', function () {
     let count = 0
     const createId = (value) => value || `generated${++count}`
-    const typedModel = models({ types: { id: createId } })({
+    const typedModel = models({
+      strictRequired: true,
+      types: { id: createId },
+    })({
       id: ['id', true, undefined],
     })
     const typedObj = typedModel()
@@ -246,7 +265,10 @@ o.spec('Schema', function () {
     typedObj.id = undefined
     o(typedObj.id).equals('generated3')
 
-    const constructObj = Schema({ id: [createId, true, undefined] })()
+    const constructObj = Schema(
+      { id: [createId, true, undefined] },
+      { strictRequired: true }
+    )()
     o(constructObj.id).equals('generated4')
     constructObj.id = null
     o(constructObj.id).equals('generated5')

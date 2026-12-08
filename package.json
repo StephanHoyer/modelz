@@ -1,6 +1,6 @@
 {
   "name": "@tutory_de/modelz",
-  "version": "6.0.1",
+  "version": "6.1.0",
   "description": "Simple model schema helper",
   "main": "modelz.js",
   "type": "module",

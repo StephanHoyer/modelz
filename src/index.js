@@ -24,6 +24,7 @@ const defaultGlobalConfig = {
   parseNumbers: true,
   onChangeListener: () => noop,
   extraProperties: false,
+  strictRequired: false,
   embedPlainData: true,
   preInit: identity,
   postInit: identity,
@@ -88,6 +89,7 @@ function modelz(globalConfig) {
     parseNumbers,
     postInit,
     preInit,
+    strictRequired,
     types,
   } = {
     ...defaultGlobalConfig,
@@ -103,7 +105,7 @@ function modelz(globalConfig) {
         if (isString(value)) {
           return value
         }
-        if (castString && value != null) {
+        if (castString) {
           return '' + value
         }
         throw Error(`Expect a string for "${fieldName}", got "${value}"`)
@@ -228,6 +230,7 @@ function modelz(globalConfig) {
     config = {
       embedPlainData,
       extraProperties,
+      strictRequired,
       preInit,
       postInit,
       onChangeListener,
@@ -275,7 +278,6 @@ function modelz(globalConfig) {
         return sourceData
       }
       const _data = {}
-      let isConstructed = false
 
       let instance = {}
       if (config.extraProperties) {
@@ -306,7 +308,9 @@ function modelz(globalConfig) {
         const isComputedProp = !!fieldConfig.get
         const { format, parse } = fieldConfig
         const rejectsEmptyValues =
-          fieldConfig.required && builtInConstructors.has(fieldConfig.construct)
+          config.strictRequired &&
+          fieldConfig.required &&
+          builtInConstructors.has(fieldConfig.construct)
         Object.defineProperty(instance, fieldName, {
           enumerable: fieldConfig.enumerable,
           get: isComputedProp
@@ -318,7 +322,7 @@ function modelz(globalConfig) {
             const oldValue = instance[fieldName]
             if (fieldConfig.set) {
               fieldConfig.set(instance, value)
-            } else if (value == null && rejectsEmptyValues && isConstructed) {
+            } else if (value == null && rejectsEmptyValues) {
               throw Error('No value set for ' + fieldName)
             } else if (value == null && !fieldConfig.required) {
               _data[fieldName] = value = null
@@ -344,7 +348,6 @@ function modelz(globalConfig) {
           instance[fieldName] = null
         }
       }
-      isConstructed = true
       instance = config.postInit(instance)
       if (!config.extraProperties) {
         Object.seal(instance)

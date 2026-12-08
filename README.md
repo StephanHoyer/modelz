@@ -156,6 +156,14 @@ Defines if this property is serialized or not
 
 Defines if this property is required or not
 
+Without the `strictRequired` option, a required field that is set to `null` or `undefined` passes the value to its type, so `'object'` becomes `{}` and `'string'` becomes `"null"`. With `strictRequired: true`, in the global config or in the config of a schema, a required field of a built-in type throws instead. A custom type still receives the empty value and decides itself.
+
+```javascript
+const Schema = models({ strictRequired: true })
+const dog = Schema({ name: ['string', true, 'Lassie'] })()
+dog.name = null // throws 'No value set for name'
+```
+
 ##### default
 
 Defines the default value if no initial value for the property is given. This can be either a value or a callback function. If it's a function and no initial value was giving during construct the `default`-callback is called with the initial values of the instance as parameter.
