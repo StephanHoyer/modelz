@@ -1,7 +1,6 @@
 'use strict'
 
 import terser from '@rollup/plugin-terser'
-import filesize from 'rollup-plugin-filesize'
 
 export default [
   {
@@ -13,7 +12,7 @@ export default [
       name: 'modelz',
       sourcemap: true,
     },
-    plugins: process.env.TEST ? [] : [terser(), filesize()],
+    plugins: process.env.TEST ? [] : [terser()],
   },
   {
     input: './src/index.js',
@@ -24,9 +23,6 @@ export default [
       name: 'modelz',
       sourcemap: true,
     },
-    plugins: [
-      terser(),
-      filesize(),
-    ],
+    plugins: [terser()],
   },
 ]
