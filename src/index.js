@@ -13,7 +13,6 @@ import {
 
 const defaultFieldConfig = {
   construct: identity,
-  getCacheKey: noop,
   enumerable: true,
   required: false,
   format: identity,
@@ -31,19 +30,48 @@ const defaultGlobalConfig = {
   types: {},
 }
 
-function createCacheFunction({ cacheKey }) {
-  if (isArray(cacheKey)) {
-    return (obj) =>
-      cacheKey
-        .map((prop) =>
-          obj[prop] instanceof Date ? obj[prop].getTime() : obj[prop]
-        )
-        .join('|<3|')
-  }
+const unset = Symbol('unset')
+
+function readKeyPart(value) {
+  return value instanceof Date ? value.getTime() : value
+}
+
+function createKeyReader({ cacheKey }) {
   if (isFunction(cacheKey)) {
     return cacheKey
   }
-  return noop
+  if (!isArray(cacheKey)) {
+    return null
+  }
+  if (cacheKey.length === 1) {
+    const [prop] = cacheKey
+    return (obj) => readKeyPart(obj[prop])
+  }
+  return (obj) => cacheKey.map((prop) => readKeyPart(obj[prop])).join('|<3|')
+}
+
+function createPlainGetter(fieldConfig, fieldName, instance, _data) {
+  const { format } = fieldConfig
+  if (format === identity) {
+    return () => _data[fieldName]
+  }
+  return () => format(_data[fieldName], instance, fieldConfig)
+}
+
+function createComputedGetter({ format, get, readKey }, instance) {
+  if (!readKey) {
+    return () => format(get(instance))
+  }
+  let cachedKey = unset
+  let cachedValue
+  return () => {
+    const key = readKey(instance)
+    if (key == null || key !== cachedKey) {
+      cachedValue = get(instance)
+      cachedKey = key == null ? unset : key
+    }
+    return format(cachedValue)
+  }
 }
 
 function modelz(globalConfig) {
@@ -124,7 +152,7 @@ function modelz(globalConfig) {
 
       if (isFunction(fieldConfig.get)) {
         return {
-          getCacheKey: createCacheFunction(fieldConfig),
+          readKey: createKeyReader(fieldConfig),
           get: fieldConfig.get,
           set: fieldConfig.set,
           enumerable: fieldConfig.enumerable || false,
@@ -248,20 +276,9 @@ function modelz(globalConfig) {
         const { format, parse } = fieldConfig
         Object.defineProperty(instance, fieldName, {
           enumerable: fieldConfig.enumerable,
-          get: function () {
-            if (isComputedProp) {
-              const key = fieldConfig.getCacheKey(instance)
-              if (
-                !_data.hasOwnProperty(fieldName) ||
-                key == null ||
-                key !== _data[fieldName].key
-              ) {
-                _data[fieldName] = { key, value: fieldConfig.get(instance) }
-              }
-              return format(_data[fieldName].value)
-            }
-            return format(_data[fieldName], instance, fieldConfig)
-          },
+          get: isComputedProp
+            ? createComputedGetter(fieldConfig, instance)
+            : createPlainGetter(fieldConfig, fieldName, instance, _data),
           set: function (value) {
             if (isComputedProp && !fieldConfig.set) return
             value = parse(value, instance, fieldConfig)
