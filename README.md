@@ -14,14 +14,14 @@ Currently it's a minimal approach to have properties with getter/setter, automat
 ## how to install?
 
 ```shell
-npm install modelz
+npm install @tutory_de/modelz
 ```
 
 ## how to use?
 
 ```javascript
 // load function and set global config for it
-import models from 'modelz'
+import models from '@tutory_de/modelz'
 
 const Schema = models() // <-- potential global module config goes here
 
@@ -75,7 +75,7 @@ lassie.bark() // console.logs 'Lassie barks!'
 ### defining properties
 
 ```javascript
-import models from 'modelz'
+import models from '@tutory_de/modelz'
 
 const Schema = models()
 

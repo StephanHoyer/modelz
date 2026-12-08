@@ -1,6 +1,6 @@
 {
-  "name": "modelz",
-  "version": "5.1.7",
+  "name": "@tutory_de/modelz",
+  "version": "6.0.0",
   "description": "Simple model schema helper",
   "main": "modelz.js",
   "type": "module",
@@ -56,5 +56,8 @@
   "_resolved": "https://registry.npmjs.org/modelz/-/modelz-0.2.2.tgz",
   "overrides": {
     "glob": "14.0.8"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
