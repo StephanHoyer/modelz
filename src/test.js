@@ -182,6 +182,123 @@ o.spec('Schema', function () {
     o(d.mandatoryStringWithEmptyDefault).equals('')
   })
 
+  o('# null/undefined on required fields', function () {
+    const model = Schema({
+      optionalString: 'string',
+      requiredString: ['string', true, 'DEFAULT'],
+      requiredNumber: ['number', true, 1],
+      requiredBoolean: ['boolean', true, true],
+      requiredObject: ['object', true, {}],
+    })
+    const testObj = model()
+
+    for (const fieldName of [
+      'requiredString',
+      'requiredNumber',
+      'requiredBoolean',
+      'requiredObject',
+    ]) {
+      for (const emptyValue of [null, undefined]) {
+        let message
+        try {
+          testObj[fieldName] = emptyValue
+        } catch (error) {
+          message = error.message
+        }
+        o(message).equals(`No value set for ${fieldName}`)
+      }
+    }
+    o(testObj.requiredString).equals('DEFAULT')
+    o(testObj.requiredNumber).equals(1)
+    o(testObj.requiredBoolean).equals(true)
+
+    testObj.optionalString = 'set'
+    testObj.optionalString = undefined
+    o(testObj.optionalString).equals(null)
+  })
+
+  o('# Required fields with an empty default', function () {
+    const createId = o.spy((value) => value || 'generated')
+    const model = Schema({ id: [createId, true, undefined] })
+
+    o(model().id).equals('generated')
+    o(model({ id: 'given' }).id).equals('given')
+
+    let message
+    try {
+      Schema({ name: ['string', true, undefined] })()
+    } catch (error) {
+      message = error.message
+    }
+    o(message).equals('Expect a string for "name", got "undefined"')
+  })
+
+  o('# Construction without data', function () {
+    const model = Schema({ a: ['string', true, 'A'], b: 'number' })
+
+    o(model(null).a).equals('A')
+    o(model(null).b).equals(null)
+    o(model(undefined).a).equals('A')
+  })
+
+  o('# Field configs are parsed once per schema', function () {
+    const readType = o.spy()
+    const types = {
+      get custom() {
+        readType()
+        return (value) => `typed(${value})`
+      },
+    }
+    const model = models({ types })({ a: 'custom' })
+
+    o(readType.callCount).equals(0)
+    o(model({ a: 1 }).a).equals('typed(1)')
+    o(model({ a: 2 }).a).equals('typed(2)')
+    o(readType.callCount).equals(1)
+  })
+
+  o('# Debug', function () {
+    function createLogger(enabled) {
+      const log = o.spy()
+      const extend = o.spy(() => {
+        const logger = (...args) => log(...args)
+        logger.enabled = enabled
+        return logger
+      })
+      return { extend, log }
+    }
+
+    const enabledLogger = createLogger(true)
+    const enabledModel = models({ debug: enabledLogger })({ a: 'string' })
+    enabledModel({ a: 'a', unknown: 1 })
+    enabledModel({ a: 'b' })
+    o(enabledLogger.extend.callCount).equals(2)
+    o(enabledLogger.log.callCount).equals(3)
+
+    const disabledLogger = createLogger(false)
+    const disabledModel = models({ debug: disabledLogger })({ a: 'string' })
+    disabledModel({ a: 'a', unknown: 1 })
+    disabledModel({ a: 'b' })
+    o(disabledLogger.extend.callCount).equals(2)
+    o(disabledLogger.log.callCount).equals(0)
+  })
+
+  o('# Extra properties per schema', function () {
+    const openModel = Schema({ a: 'string' }, { extraProperties: true })
+    const openObj = openModel({ a: 'a' })
+    openObj.added = 'later'
+    o(openObj.added).equals('later')
+    o(Object.isSealed(openObj)).equals(false)
+
+    const sealedModel = models({ extraProperties: true })(
+      { a: 'string' },
+      { extraProperties: false }
+    )
+    const sealedObj = sealedModel({ a: 'a', dropped: 1 })
+    o(sealedObj.dropped).equals(undefined)
+    o(Object.isSealed(sealedObj)).equals(true)
+  })
+
   o('# Extra properties', function () {
     let schema = Schema({})
     let testObj = schema({ bar: 'huhu' })
@@ -327,7 +444,7 @@ o.spec('Schema', function () {
     o(getASpy.callCount).equals(2)
     aObj.a
     o(getASpy.callCount).equals(2)
-    aObj.aDep = undefined
+    aObj.aDep = 'C'
     aObj.a
     o(getASpy.callCount).equals(3)
     aObj.aDateDep = new Date(someDate.getTime() + 1)
