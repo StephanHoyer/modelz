@@ -55,7 +55,7 @@
   "directories": {},
   "_resolved": "https://registry.npmjs.org/modelz/-/modelz-0.2.2.tgz",
   "overrides": {
-    "glob": "14.0.8"
+    "glob": "15.0.3"
   },
   "publishConfig": {
     "access": "public"
