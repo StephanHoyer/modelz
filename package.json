@@ -29,7 +29,7 @@
   "homepage": "https://github.com/StephanHoyer/modelz",
   "devDependencies": {
     "@rollup/plugin-terser": "1.1.0",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "ospec": "4.2.1",
     "prettier": "3.10.2",
     "rollup": "4.70.0"
